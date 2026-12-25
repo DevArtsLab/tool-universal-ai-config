@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Optional, Dict, Any, List
 from .environment import AgentEnv, find_project_root, project_dir_name
-from .config import deep_merge, load_json, save_json, ConfigError
+from .config import deep_merge, load_json, merge_config_layers, save_json, ConfigError
 
 
 class ProjectConfig:
@@ -31,30 +31,21 @@ class ProjectConfig:
         return self.ai_dir
 
     def get_project_config(self) -> Dict[str, Any]:
-        """Get project configuration (merged with local overrides)."""
-        if not self.is_in_project():
+        """Get hierarchical project configuration with local overrides."""
+        if not self.project_root:
             return {}
-        ai_dir = self.ai_dir
-        assert ai_dir is not None
 
-        config = {}
+        chain = self.env.project_config_chain(self.project_root)
+        config: Dict[str, Any] = {}
 
-        # Load base project config
-        config_path = ai_dir / "config.json"
-        if config_path.exists():
-            try:
-                config = load_json(config_path)
-            except ConfigError:
-                pass
-
-        # Merge local overrides
-        local_path = ai_dir / "config.local.json"
-        if local_path.exists():
-            try:
-                local_config = load_json(local_path)
-                config = deep_merge(config, local_config)
-            except ConfigError:
-                pass
+        for ai_dir in reversed(chain):
+            for filename in ("config.json", "config.local.json"):
+                path = ai_dir / filename
+                if path.exists():
+                    try:
+                        config = merge_config_layers(config, load_json(path))
+                    except ConfigError:
+                        pass
 
         return config
 
@@ -136,30 +127,21 @@ class ProjectConfig:
         self.update_project_config({"enabled_features": features}, local=True)
 
     def get_mcp_config(self) -> Dict[str, Any]:
-        """Get project MCP server configuration."""
-        if not self.is_in_project():
+        """Get hierarchical project MCP server configuration."""
+        if not self.project_root:
             return {}
 
-        mcp_config = {}
+        chain = self.env.project_config_chain(self.project_root)
+        mcp_config: Dict[str, Any] = {}
 
-        # Load base MCP config
-        ai_dir = self.ai_dir
-        assert ai_dir is not None
-        mcp_path = ai_dir / "mcp-config.json"
-        if mcp_path.exists():
-            try:
-                mcp_config = load_json(mcp_path)
-            except ConfigError:
-                pass
-
-        # Merge local overrides
-        local_path = ai_dir / "mcp-config.local.json"
-        if local_path.exists():
-            try:
-                local_config = load_json(local_path)
-                mcp_config = deep_merge(mcp_config, local_config)
-            except ConfigError:
-                pass
+        for ai_dir in reversed(chain):
+            for filename in ("mcp-config.json", "mcp-config.local.json"):
+                path = ai_dir / filename
+                if path.exists():
+                    try:
+                        mcp_config = merge_config_layers(mcp_config, load_json(path))
+                    except ConfigError:
+                        pass
 
         return mcp_config
 
@@ -178,10 +160,13 @@ class ProjectConfig:
         if not self.is_in_project():
             raise ConfigError("Not in a project directory")
 
-        mcp_config = self.get_mcp_config()
+        config_path = self._require_ai_dir() / (
+            "mcp-config.local.json" if local else "mcp-config.json"
+        )
+        mcp_config = load_json(config_path) if config_path.exists() else {}
 
         if "mcpServers" not in mcp_config:
             mcp_config["mcpServers"] = {}
 
         mcp_config["mcpServers"][name] = server_config
-        self.save_mcp_config(mcp_config, local=local)
+        save_json(config_path, mcp_config)

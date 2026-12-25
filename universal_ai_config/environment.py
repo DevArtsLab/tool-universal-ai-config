@@ -138,25 +138,36 @@ class AgentEnv:
         return self.base / "cache"
 
     def project_config(self, cwd: Optional[Path] = None) -> Optional[Path]:
-        """Project-local config directory (names from project_dir_names())
-        from current working directory.
+        """Nearest project config directory (names from project_dir_names())
+        from the current working directory.
 
         Only directories owned by the current user are trusted; configs
         in directories owned by other users are skipped to prevent injection
         from shared workspaces.
         """
-        start = Path(cwd) if cwd else Path.cwd()
+        chain = self.project_config_chain(cwd)
+        return chain[0] if chain else None
 
-        # Walk up from cwd looking for a configured project dir
+    def project_config_chain(self, cwd: Optional[Path] = None) -> List[Path]:
+        """Project config directories from nearest to outermost ancestor.
+
+        The walk is independent of git project roots: a workspace-level
+        `.agents/` directory remains in scope inside nested repositories, while
+        nearer repository config keeps higher precedence.
+        """
+        start = Path(cwd) if cwd else Path.cwd()
+        chain = []
+
         current = start
         while current != current.parent:
             for name in project_dir_names():
                 ai_dir = current / name
                 if ai_dir.exists() and _trusted_ai_dir(ai_dir):
-                    return ai_dir
+                    chain.append(ai_dir)
+                    break
             current = current.parent
 
-        return None
+        return chain
 
     def initialize_dirs(self) -> List[Path]:
         """Creates the directory structure safely."""
@@ -178,19 +189,18 @@ class AgentEnv:
         return created
 
     def get_config_precedence(self, cwd: Optional[Path] = None) -> List[Path]:
-        """Returns config paths in precedence order (highest to lowest)."""
+        """Return config paths in precedence order (highest to lowest).
+
+        Each `.agents/` or `.ai/` layer contributes its local override followed
+        by its shared config. Nearer layers outrank outer workspace layers;
+        every project layer outranks the user config.
+        """
         precedence = []
 
-        # 1. Project local overrides
-        project_dir = self.project_config(cwd)
-        if project_dir:
+        for project_dir in self.project_config_chain(cwd):
             precedence.append(project_dir / "config.local.json")
-
-        # 2. Project shared config
-        if project_dir:
             precedence.append(project_dir / "config.json")
 
-        # 3. User config
         precedence.append(self.config / "config.json")
 
         return [p for p in precedence if p.exists()]
