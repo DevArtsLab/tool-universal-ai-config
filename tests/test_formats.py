@@ -29,7 +29,7 @@ def test_json_roundtrip(tmp_path):
 
 def test_toml_roundtrip(tmp_path):
     p = tmp_path / "config.toml"
-    data = {"model": "gpt-5", "mcp_servers": {"gh": {"command": "npx", "args": ["-y", "x"]}}}
+    data = {"model": "test-model", "mcp_servers": {"gh": {"command": "npx", "args": ["-y", "x"]}}}
     save_any(p, data)
     assert load_any(p) == data
 
