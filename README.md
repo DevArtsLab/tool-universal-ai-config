@@ -276,6 +276,7 @@ ai-config get-config devin
 
 ### `sudo "$(command -v ai-config)" sync [--provider NAME] [--project] [--prune] [--dry-run]`
 
+Sync is a manual, user-run step; agents must not run it (see `AGENTS.md`).
 Sync requires root. The `$(command -v ai-config)` expansion is needed
 because `sudo` replaces PATH with a secure system path that excludes
 user-local installs (`uv tool`, `pipx`, the one-line installer): a bare
