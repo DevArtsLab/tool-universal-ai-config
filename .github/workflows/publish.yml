@@ -122,7 +122,7 @@ jobs:
           print(section if section else "See CHANGELOG.md for details.")
           PY
       - name: Create GitHub release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           files: release-binaries/*
           body_path: release-notes.md
