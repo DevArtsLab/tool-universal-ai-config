@@ -17,6 +17,7 @@ from .lockfile import LOCK_NAME, SkillsLock, dir_hash
 from .migration import ProviderMigrator, MigrationError, SKILL_CONFLICTS_DIR
 from .providers import PROVIDERS, expand
 from . import sync as sync_module
+from .skillroots import SkillResolver
 from .sync import SyncEngine
 
 
@@ -430,19 +431,6 @@ class CLI:
         print(f"Initializing {ai_dir.name}/ in {project_root}")
         ai_dir.mkdir()
 
-        # Create project config
-        project_config = ai_dir / "config.json"
-        project_config.write_text(
-            json.dumps(
-                {
-                    "permissions": {"allow": [], "deny": [], "ask": []},
-                    "read_config_from": {"windsurf": False, "claude": False},
-                },
-                indent=2,
-            )
-        )
-        print(f"  Created: {project_config}")
-
         # Create project AGENTS.md
         agents_md = ai_dir / "AGENTS.md"
         agents_md.write_text("# Project Rules\n\nAdd project-specific AI agent rules here.\n")
@@ -636,6 +624,86 @@ class CLI:
         if errors:
             sys.exit(1)
 
+    def skills(
+        self,
+        verb: str,
+        name: Optional[str] = None,
+        environment: Optional[str] = None,
+        setup: bool = False,
+        project: bool = False,
+        dry_run: bool = False,
+    ) -> None:
+        """Layered skill-root resolution and materialization."""
+        resolver = SkillResolver(env=self.env, config=self.config, environment=environment)
+
+        if verb == "paths":
+            if setup:
+                result = resolver.configure_interactive()
+                print(json.dumps(result, indent=2))
+                return
+            print(
+                f"Environment: {resolver.environment}  link_mode: {resolver.link_mode}"
+                + (" (symlinks active)" if resolver.link_allowed() else "")
+            )
+            for role, root in resolver.roots().items():
+                path = root.path or "(unset)"
+                status = "ok" if root.exists else "missing"
+                src = {"config": "config", "env": "env", "auto": "auto", "unset": "unset"}[
+                    root.configured
+                ]
+                print(f"  {role:<10} {src:<6} {status:<8} {path}")
+            if resolver.remote_ref:
+                print(f"  remote ref: {resolver.remote_ref} (refresh via npx skills add)")
+            return
+
+        if verb == "list":
+            locs = resolver.list_all()
+            if not locs:
+                print("No skills found in any root")
+                return
+            print(f"{'SKILL':<44} {'OWNER':<10} FOUND IN")
+            for loc in locs:
+                owner = loc.owner or "-"
+                found = ", ".join(sorted(loc.found_in))
+                print(f"{loc.name:<44} {owner:<10} {found}")
+            return
+
+        if verb == "where":
+            if not name:
+                print("Error: 'where' requires a skill name")
+                sys.exit(1)
+            loc = resolver.locate(name)
+            if loc.owner is None:
+                print(f"{name}: not found in any root")
+                sys.exit(1)
+            print(f"{name}")
+            print(f"  owner: {loc.owner} ({loc.found_in[loc.owner]})")
+            for role, path in loc.found_in.items():
+                mark = "*" if role == loc.owner else " "
+                print(f"  {mark} {role}: {path}")
+            try:
+                for step in resolver.install_plan(name, include_project=project):
+                    flag = "exists" if step["exists"] else f"would {step['mode']}"
+                    print(f"  -> {step['role']}: {step['target']} [{flag}]")
+            except ConfigError:
+                pass
+            return
+
+        if verb == "install":
+            if not name:
+                print("Error: 'install' requires a skill name")
+                sys.exit(1)
+            try:
+                for step in resolver.install(name, dry_run=dry_run, include_project=project):
+                    print(f"  {step['action']}: {step['target']}")
+            except ConfigError as e:
+                print(f"Error: {e}")
+                sys.exit(1)
+            return
+
+        print(f"Error: unknown skills verb '{verb}' (expected: paths, list, where, install)")
+        sys.exit(1)
+
 
 def _notify_sync_attempt() -> None:
     """Alert the user when a non-root process tries to run sync.
@@ -802,6 +870,36 @@ def main():
     sync_parser.add_argument(
         "--dry-run", action="store_true", help="Show what would be written without writing"
     )
+
+    # skills command
+    skills_parser = subparsers.add_parser(
+        "skills",
+        help="Resolve which root owns a skill and materialize copies downstream",
+    )
+    skills_parser.add_argument(
+        "verb",
+        choices=["paths", "list", "where", "install"],
+        help="paths: show/configure roots; list: all skills + owner; where <name>: owner + install plan; install <name>: copy/link to targets",
+    )
+    skills_parser.add_argument("name", nargs="?", help="Skill name (for where/install)")
+    skills_parser.add_argument(
+        "--env",
+        dest="environment",
+        help="Target environment: dev (default, local), preview, prod. AGENT_ENV overrides the default.",
+    )
+    skills_parser.add_argument(
+        "--setup",
+        action="store_true",
+        help="Interactively configure roots and link_mode (paths verb only)",
+    )
+    skills_parser.add_argument(
+        "--project",
+        action="store_true",
+        help="Also vendor a source-owned skill into the project .agents/skills (explicit opt-in)",
+    )
+    skills_parser.add_argument(
+        "--dry-run", action="store_true", help="Show the plan without writing"
+    )
     args = parser.parse_args()
 
     if not args.command:
@@ -841,6 +939,15 @@ def main():
             providers=args.provider,
             project=args.project,
             prune=args.prune,
+            dry_run=args.dry_run,
+        )
+    elif args.command == "skills":
+        cli.skills(
+            verb=args.verb,
+            name=args.name,
+            environment=args.environment,
+            setup=args.setup,
+            project=args.project,
             dry_run=args.dry_run,
         )
 

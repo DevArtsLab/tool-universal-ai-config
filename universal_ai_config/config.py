@@ -26,6 +26,42 @@ def deep_merge(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]
     return result
 
 
+def _dedupe_list(values):
+    """Return list values without duplicates, preserving first occurrence."""
+    result = []
+    for value in values:
+        if value not in result:
+            result.append(value)
+    return result
+
+
+def merge_config_layers(
+    base: Dict[str, Any], override: Dict[str, Any], path: tuple = ()
+) -> Dict[str, Any]:
+    """Deep merge configuration layers with additive permission lists.
+
+    Most scalar and list values use normal override semantics. `allow`,
+    `deny`, and `ask` lists under any `permissions` object are additive so a
+    repository can add one rule without discarding workspace or user rules.
+    """
+    result = base.copy()
+    for key, value in override.items():
+        if key in result and isinstance(result[key], dict) and isinstance(value, dict):
+            result[key] = merge_config_layers(result[key], value, path + (key,))
+        elif (
+            key in {"allow", "deny", "ask"}
+            and path
+            and path[-1] == "permissions"
+            and key in result
+            and isinstance(result[key], list)
+            and isinstance(value, list)
+        ):
+            result[key] = _dedupe_list(result[key] + value)
+        else:
+            result[key] = value
+    return result
+
+
 def load_json(path: Path) -> Dict[str, Any]:
     """Load JSON file with error handling."""
     try:
@@ -148,8 +184,8 @@ class UnifiedConfig:
         return config
 
     def get_merged_config(self, cwd: Optional[Path] = None) -> Dict[str, Any]:
-        """Get merged configuration from all sources in precedence order."""
-        env = AgentEnv()
+        """Get merged configuration from user, workspace, and project layers."""
+        env = self.env
         config_paths = env.get_config_precedence(cwd)
 
         # Start with unified user config (including MCP)
@@ -159,7 +195,7 @@ class UnifiedConfig:
         for path in reversed(config_paths):
             try:
                 project_config = load_json(path)
-                merged = deep_merge(merged, project_config)
+                merged = merge_config_layers(merged, project_config)
 
                 # Also merge project MCP config if it exists
                 mcp_path = path.parent / "mcp-config.json"
@@ -191,6 +227,9 @@ class UnifiedConfig:
             "skills": {
                 "enabled": [],
                 "paths": [str(self.env.skills), ".agents/skills", ".ai/skills"],
+                "roots": {"project": "auto", "source": "auto", "installed": "auto", "remote": ""},
+                "link_mode": "copy",
+                "environments": {},
             },
             "read_config_from": {"windsurf": False, "claude": False},
         }

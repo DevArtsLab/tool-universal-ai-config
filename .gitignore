@@ -19,6 +19,7 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+.mypy_cache/
 
 # Virtual environments
 venv/
@@ -44,3 +45,7 @@ Thumbs.db
 
 # Project specific
 *.backup
+
+# Agent files
+.agents/
+.claude/

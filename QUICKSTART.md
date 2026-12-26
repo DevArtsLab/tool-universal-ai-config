@@ -74,7 +74,7 @@ config = UnifiedConfig(env)
 # Get provider config
 devin_config = config.get_provider_config("devin")
 
-# Get merged config (user + project)
+# Get merged config (user + workspace + project)
 merged_config = config.get_merged_config(cwd=Path.cwd())
 ```
 

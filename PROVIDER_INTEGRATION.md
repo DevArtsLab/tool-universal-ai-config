@@ -68,32 +68,17 @@ skill_paths = skills_config.get("paths", [])
 
 ### 4. Handle Project-Local Config
 
-Your provider should automatically detect and apply project-local configuration:
+Use `get_merged_config` rather than manually locating `.agents/` directories.
+It applies the user store, outer workspace config, nearer project config, and
+local overrides in precedence order. Permission lists under `permissions` are
+additive across those layers.
 
 ```python
 def get_effective_config(provider_name: str, cwd: Path) -> dict:
-    """Get effective config with project overrides."""
+    """Get effective config with workspace and project layers applied."""
     env = AgentEnv()
     config = UnifiedConfig(env)
-
-    # Start with provider config
-    effective_config = config.get_provider_config(provider_name)
-
-    # Merge project config if present
-    project_dir = env.project_config(cwd)
-    if project_dir:
-        project_config_path = project_dir / "config.json"
-        if project_config_path.exists():
-            project_config = load_json(project_config_path)
-            effective_config = deep_merge(effective_config, project_config)
-
-        # Merge local overrides
-        project_local_path = project_dir / "config.local.json"
-        if project_local_path.exists():
-            local_config = load_json(project_local_path)
-            effective_config = deep_merge(effective_config, local_config)
-
-    return effective_config
+    return config.get_merged_config(cwd=cwd)
 ```
 
 ## Configuration Structure
