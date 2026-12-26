@@ -6,6 +6,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Hierarchical project configuration: trusted `.agents/` and `.ai/` config
+  layers are merged from outer workspace directories through the nearest
+  project directory, with local overrides retaining highest precedence
+- Permission `allow`, `deny`, and `ask` lists merge additively across config
+  layers, with duplicates removed
+- `ProjectConfig` reads hierarchical project and MCP configuration without
+  copying inherited MCP servers into project override files on write
+
+### Changed
+
+- `ai-config init-project` no longer scaffolds an empty `.agents/config.json`;
+  inherited workspace and user configuration applies until a project needs a
+  real override
+
 ## [0.4.0] - 2026-11-02
 
 ### Security

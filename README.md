@@ -156,6 +156,15 @@ ai-config migrate --project
   └── AGENTS.md           # Project rules
 ```
 
+Project configuration is hierarchical. `ai-config` reads trusted `.agents/`
+(or legacy `.ai/`) config from the nearest project directory and every outer
+workspace directory. Outer layers apply first, nearer layers override them,
+and `config.local.json` outranks the shared `config.json` at the same level.
+Permission `allow`, `deny`, and `ask` lists are additive across layers, so a
+repository can add one rule without replacing workspace or user rules. Empty
+scaffold configs are unnecessary: create `.agents/config.json` only when the
+project has a real override.
+
 ## Configuration Format
 
 ### Unified Config (`~/.agents/config/config.json`)
@@ -260,7 +269,7 @@ ai-config status
 
 ### `ai-config init-project`
 
-Initialize `.agents/` directory in current project. Legacy `.ai/` directories are still detected and used.
+Initialize `.agents/` directory in current project. Legacy `.ai/` directories are still detected and used. Initialization creates rules, skills, and gitignore entries, but no empty `config.json`; inherited workspace and user configuration applies until the project needs an override.
 
 ```bash
 ai-config init-project
@@ -272,6 +281,36 @@ Get configuration for a specific provider.
 
 ```bash
 ai-config get-config devin
+```
+
+### `ai-config skills <verb> [name] [--env dev|preview|prod]`
+
+Resolve which root owns a skill and materialize copies downstream. A
+skill has one source of truth and zero or more install targets.
+
+Roots (in ownership precedence order): `project` (`<repo>/.agents/skills`),
+`source` (the shared authoring root, e.g. a lab skills repo), `installed`
+(`AGENT_CONFIG_HOME/skills` or `~/.agents/skills`), and `remote` (an
+upstream git ref for refresh hints). Every path is resolved from config,
+an env var (`AGENT_SKILLS_SOURCE`), or auto-detection: nothing is
+hardcoded. `AGENT_ENV` or `--env` selects an environment; the
+`skills.environments` block in unified config can override roots and
+`link_mode` per environment.
+
+- `paths` shows the resolved roots and where each came from;
+  `paths --setup` configures them interactively.
+- `list` shows every skill found, its owner, and which roots hold it.
+- `where <name>` shows the owning root and the install plan.
+- `install <name>` copies it into the install targets (`--project` also
+  vendors a source-owned skill into the repo, an explicit opt-in).
+  Copies are the default everywhere; symlinks are used only in `dev`
+  when `link_mode: symlink` is configured.
+
+```bash
+ai-config skills paths
+ai-config skills list
+ai-config skills where example-skill
+ai-config skills install example-skill --dry-run
 ```
 
 ### `sudo "$(command -v ai-config)" sync [--provider NAME] [--project] [--prune] [--dry-run]`
@@ -483,22 +522,10 @@ cd tool-universal-ai-config
 pip install -e ".[dev]"
 ```
 
-### Run Tests
+### Verify Changes
 
 ```bash
-pytest
-```
-
-### Format Code
-
-```bash
-black universal_ai_config/
-```
-
-### Type Check
-
-```bash
-mypy universal_ai_config/
+make check
 ```
 
 ## License
