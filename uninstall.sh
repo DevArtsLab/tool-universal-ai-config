@@ -196,7 +196,7 @@ cleanup_path() {
     if [[ -n "$shell_config" ]] && [[ -f "$shell_config" ]]; then
         if grep -q "Universal AI Config" "$shell_config"; then
             print_info "Removing PATH configuration from $shell_config"
-            sed -i.bak -e '/# Universal AI Config/{' -e 'N' -e 'N' -e 'd' -e '}' "$shell_config"
+            sed -i.bak -e '/# Universal AI Config/{' -e '$!N' -e '$!N' -e 'd' -e '}' "$shell_config"
             print_success "Removed PATH configuration"
             print_warning "Please run: source $shell_config"
         fi
