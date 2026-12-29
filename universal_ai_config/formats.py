@@ -2,18 +2,14 @@
 Format-aware config file I/O.
 
 Supports JSON, TOML, and YAML based on file extension.
-TOML reading uses stdlib tomllib on Python 3.11+, tomli on older versions.
+TOML reading uses stdlib tomllib.
 """
 
 import json
-import sys
 from pathlib import Path
 from typing import Any, Dict
 
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib  # type: ignore[import-not-found,no-redef]
+import tomllib
 
 try:
     import tomli_w
