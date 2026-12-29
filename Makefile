@@ -1,12 +1,22 @@
-.PHONY: check format-check typecheck test
+.PHONY: check sync format-check typecheck shellcheck test
 
-check: format-check typecheck test
+UV_SYNC = uv sync --locked --extra dev --group build --no-build
+UV_RUN = uv run --no-sync
 
-format-check:
-	python -m black --check universal_ai_config/
+check: format-check typecheck shellcheck test
 
-typecheck:
-	python -m mypy universal_ai_config/
+sync:
+	$(UV_SYNC) --no-install-project
+	$(UV_SYNC) --no-build-isolation
 
-test:
-	python -m pytest
+format-check: sync
+	$(UV_RUN) python -m black --check universal_ai_config/
+
+typecheck: sync
+	$(UV_RUN) python -m mypy universal_ai_config/
+
+shellcheck: sync
+	$(UV_RUN) shellcheck install.sh uninstall.sh
+
+test: sync
+	$(UV_RUN) python -m pytest

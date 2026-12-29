@@ -4,10 +4,7 @@ ship a release that misreports itself."""
 
 from pathlib import Path
 
-try:
-    import tomllib
-except ImportError:  # Python < 3.11
-    import tomli as tomllib
+import tomllib
 
 from universal_ai_config import __version__
 

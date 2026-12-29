@@ -47,23 +47,26 @@ current master location (Windsurf skills: `~/.codeium/windsurf/skills/`).
 
 ```bash
 # uv (or run without installing: uvx ai-config --help)
-uv tool install universal-ai-config
+uv tool install --no-build universal-ai-config
 
 # pipx
-pipx install universal-ai-config
+pipx install --pip-args="--only-binary=:all:" universal-ai-config
 
 # pip
-pip install universal-ai-config
+python -m pip install --only-binary=:all: universal-ai-config
 ```
 
-### One-Line Install
+Python 3.11 or newer is required.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/DevArtsLab/tool-universal-ai-config/main/install.sh | bash
-```
+### Release Installer
 
-The installer prefers uv or pipx when available, and falls back to a managed
-virtual environment. It will:
+Download `install.sh` and `SHA256SUMS` from the current
+[GitHub release](https://github.com/DevArtsLab/tool-universal-ai-config/releases),
+verify the installer against the checksum file, then run `bash install.sh`.
+
+The installer uses uv or pipx when available and otherwise creates a managed
+virtual environment. Every path installs the pinned PyPI wheel for the
+installer release. It will:
 
 - Install the package and set up the `ai-config` command
 - Detect and migrate existing configurations
@@ -83,8 +86,9 @@ attached to each [GitHub release](https://github.com/DevArtsLab/tool-universal-a
 git clone https://github.com/DevArtsLab/tool-universal-ai-config.git
 cd tool-universal-ai-config
 
-# Install via pip
-pip install -e .
+# Install locked dependencies
+uv sync --locked --extra dev --group build --no-build --no-install-project
+uv sync --locked --extra dev --group build --no-build --no-build-isolation
 ```
 
 ## Quick Start
@@ -519,7 +523,8 @@ config is loaded with a warning instead.
 ```bash
 git clone https://github.com/DevArtsLab/tool-universal-ai-config.git
 cd tool-universal-ai-config
-pip install -e ".[dev]"
+uv sync --locked --extra dev --group build --no-build --no-install-project
+uv sync --locked --extra dev --group build --no-build --no-build-isolation
 ```
 
 ### Verify Changes

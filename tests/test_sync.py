@@ -5,10 +5,7 @@ import shutil
 import pytest
 from pathlib import Path
 
-try:
-    import tomllib as _tomllib
-except ImportError:  # Python < 3.11
-    import tomli as _tomllib
+import tomllib as _tomllib
 
 from universal_ai_config.config import UnifiedConfig
 from universal_ai_config.environment import AgentEnv
