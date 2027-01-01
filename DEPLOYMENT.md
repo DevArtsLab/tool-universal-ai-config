@@ -112,7 +112,7 @@ class AiConfig < Formula
   sha256 "REPLACE-WITH-SDIST-SHA256"
   license "MIT"
 
-  depends_on "python@3.13"
+  depends_on "python@3.14"
 
   def install
     virtualenv_install_with_resources

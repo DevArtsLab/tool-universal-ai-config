@@ -3,5 +3,5 @@ Universal AI Configuration Manager
 A unified configuration system for AI agents across multiple providers.
 """
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 __author__ = "Universal AI Config"
