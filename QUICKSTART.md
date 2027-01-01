@@ -24,7 +24,7 @@ curl -fsSL https://raw.githubusercontent.com/DevArtsLab/tool-universal-ai-config
 The installer will:
 
 - Detect existing Devin, Windsurf, Claude, Cursor, Codex, Gemini, VS Code,
-  Zed, and Continue configs
+  Copilot CLI, Zed, and Continue configs
 - Ask if you want to migrate them
 - Migrate to the unified structure
 - Backup original configs
@@ -54,9 +54,9 @@ ai-config get-config devin
 # Set provider config
 ai-config set-config devin model your-model-name
 
-# Export unified config back to provider-native files
-ai-config sync --dry-run            # preview every write
-ai-config sync --provider cursor    # one provider, explicit
+# Export unified config back to provider-native files (requires sudo)
+sudo "$(command -v ai-config)" sync --dry-run            # preview every write
+sudo "$(command -v ai-config)" sync --provider cursor    # one provider, explicit
 ```
 
 ## For Developers
@@ -87,8 +87,9 @@ After installation:
 ```
 ~/.agents/config/         # User configuration
   ├── config.json         # Unified config
-  ├── mcp-config.json     # Shared MCP servers (context_servers key)
-  └── AGENTS.md           # Shared rules
+  └── mcp-config.json     # Shared MCP servers (context_servers key)
+
+~/.agents/AGENTS.md       # Shared rules (root of the store)
 
 ~/.agents/skills/         # Shared skills (one dir per skill, each with SKILL.md)
 

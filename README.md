@@ -17,17 +17,18 @@ A unified configuration system for AI agents across multiple providers (Devin, W
 
 ## Supported Providers
 
-| Provider          | Config                        | MCP servers                | Rules                             | Skills |
-| ----------------- | ----------------------------- | -------------------------- | --------------------------------- | ------ |
-| Devin             | `~/.config/devin/config.json` | `mcp_config.json`          | `AGENTS.md`                       | yes    |
-| Windsurf          | `~/.windsurf/config.json`     | `mcp_config.json`          | global rules / `.windsurf/rules/` | yes    |
-| Claude            | `~/.claude/settings.json`     | `.mcp.json`                | `CLAUDE.md`                       | yes    |
-| Cursor            | `~/.cursor/settings.json`     | `~/.cursor/mcp.json`       | `.cursor/rules/*.mdc`             | yes    |
-| Codex CLI         | `~/.codex/config.toml`        | same file (TOML)           | `AGENTS.md`                       | -      |
-| Gemini CLI        | `~/.gemini/settings.json`     | `mcpServers` key           | `GEMINI.md`                       | -      |
-| VS Code / Copilot | `settings.json`               | `mcp.json` (`servers` key) | `.github/copilot-instructions.md` | -      |
-| Zed               | `~/.config/zed/settings.json` | `context_servers` key      | `.rules`                          | -      |
-| Continue          | `~/.continue/config.yaml`     | `mcpServers` list          | `.continue/rules/`                | -      |
+| Provider    | Config                        | MCP servers                  | Rules                             | Skills |
+| ----------- | ----------------------------- | ---------------------------- | --------------------------------- | ------ |
+| Devin       | `~/.config/devin/config.json` | `mcp_config.json`            | `AGENTS.md`                       | yes    |
+| Windsurf    | `~/.windsurf/config.json`     | `mcp_config.json`            | global rules / `.windsurf/rules/` | yes    |
+| Claude      | `~/.claude/settings.json`     | `mcp_config.json`            | `CLAUDE.md`                       | yes    |
+| Cursor      | `~/.cursor/settings.json`     | `~/.cursor/mcp.json`         | `.cursor/rules/*.mdc`             | yes    |
+| Codex CLI   | `~/.codex/config.toml`        | same file (TOML)             | `AGENTS.md`                       | -      |
+| Gemini CLI  | `~/.gemini/settings.json`     | `mcpServers` key             | `GEMINI.md`                       | -      |
+| VS Code     | `settings.json`               | `mcp.json` (`servers` key)   | `.github/copilot-instructions.md` | -      |
+| Copilot CLI | `~/.copilot/settings.json`    | `~/.copilot/mcp-config.json` | `copilot-instructions.md`         | yes    |
+| Zed         | `~/.config/zed/settings.json` | `context_servers` key        | `.rules`                          | -      |
+| Continue    | `~/.continue/config.yaml`     | `mcpServers` list            | `.continue/rules/`                | -      |
 
 Sync is **opt-in**: detection alone never pushes anything into a provider.
 A provider only receives writes when you set `"providers.<name>.sync": true`
@@ -86,9 +87,8 @@ attached to each [GitHub release](https://github.com/DevArtsLab/tool-universal-a
 git clone https://github.com/DevArtsLab/tool-universal-ai-config.git
 cd tool-universal-ai-config
 
-# Install locked dependencies
-uv sync --locked --extra dev --group build --no-build --no-install-project
-uv sync --locked --extra dev --group build --no-build --no-build-isolation
+# Install locked dependencies (dev + build groups)
+uv sync --locked --extra dev --group build --no-build
 ```
 
 ## Quick Start
@@ -237,6 +237,7 @@ ai-config migrate --project    # Migrate project configs
 ai-config migrate --dest PATH  # Migrate into an alternate unified root
 ai-config migrate --no-interactive     # Quarantine skill conflicts without prompting
 ai-config migrate --reconcile-aliases  # Move legacy <name>.<provider> dirs to skill-conflicts/
+ai-config migrate --all-projects       # Scan all projects; move their skills to ~/.agents/skills
 ```
 
 On a TTY, `migrate` first asks where migrated config should land: the
@@ -460,9 +461,9 @@ merged_config = config.get_merged_config(cwd=Path.cwd())
 ## Migration Details
 
 The tool automatically detects and migrates from Devin, Windsurf, Claude,
-Cursor, Codex, Gemini, VS Code, Zed, and Continue - see the provider table
-above for the exact paths scanned. JSON, TOML, and YAML configs are all
-supported.
+Cursor, Codex, Gemini, VS Code, Copilot CLI, Zed, and Continue - see the
+provider table above for the exact paths scanned. JSON, TOML, and YAML
+configs are all supported.
 
 MCP servers are deduplicated on import: identical entries merge, and a
 same-name server with a different config is kept under a `<name>.<provider>`
